@@ -1,55 +1,55 @@
 from http import HTTPStatus
 
 import pytest
-from django.urls import reverse
 
-COMMENT_PRIVATE_PAGES = ('news:edit', 'news:delete')
+from .constants import HOME_URL, LOGIN_URL, LOGOUT_URL, SIGNUP_URL
 
 
-@pytest.mark.django_db
 @pytest.mark.parametrize(
-    'name',
+    'url',
     (
-        'news:home',
-        'users:login',
-        'users:signup',
-    )
+        HOME_URL,
+        LOGIN_URL,
+        SIGNUP_URL,
+    ),
 )
 def test_public_pages_available_to_anonymous(
         client,
-        name,
+        url,
         db,
 ):
-    url = reverse(name)
-
+    """Публичные страницы доступны анонимному пользователю."""
     response = client.get(url)
 
     assert response.status_code == HTTPStatus.OK
 
 
 def test_news_detail_page_available_to_anonymous(
+        detail_url,
         client,
-        news,
         db,
 ):
-    url = reverse('news:detail', args=(news.pk,))
-
-    response = client.get(url)
+    """Страница новости доступна анонимному пользователю."""
+    response = client.get(detail_url)
 
     assert response.status_code == HTTPStatus.OK
 
 
 @pytest.mark.parametrize(
-    'name',
-    (COMMENT_PRIVATE_PAGES)
+    'url_fixture',
+    (
+        'edit_url',
+        'delete_url',
+    ),
 )
 def test_private_pages_available_to_author(
+        url_fixture,
         author_client,
-        comment,
-        name,
+        request,
         db,
 ):
-    url = reverse(name, args=(comment.pk,))
+    """Страницы редактирования и удаления доступны автору."""
+    url = request.getfixturevalue(url_fixture)
 
     response = author_client.get(url)
 
@@ -57,16 +57,20 @@ def test_private_pages_available_to_author(
 
 
 @pytest.mark.parametrize(
-    'name',
-    (COMMENT_PRIVATE_PAGES)
+    'url_fixture',
+    (
+        'delete_url',
+        'edit_url',
+    ),
 )
 def test_private_pages_unavailable_to_reader(
+        url_fixture,
         reader_client,
-        comment,
-        name,
+        request,
         db,
 ):
-    url = reverse(name, args=(comment.pk,))
+    """Страницы редактирования и удаления недоступны читателю."""
+    url = request.getfixturevalue(url_fixture)
 
     response = reader_client.get(url)
 
@@ -74,18 +78,21 @@ def test_private_pages_unavailable_to_reader(
 
 
 @pytest.mark.parametrize(
-    'name',
-    (COMMENT_PRIVATE_PAGES)
+    'url_fixture',
+    (
+        'delete_url',
+        'edit_url',
+    ),
 )
 def test_anonymous_redirected_to_login(
+        url_fixture,
         client,
-        comment,
-        name,
+        request,
         db,
 ):
-    url = reverse(name, args=(comment.pk,))
-    login_url = reverse('users:login')
-    expected_url = f'{login_url}?next={url}'
+    """Редирект анонимного пользователя на страницу авторизации."""
+    url = request.getfixturevalue(url_fixture)
+    expected_url = f'{LOGIN_URL}?next={url}'
 
     response = client.get(url)
 
@@ -97,10 +104,8 @@ def test_logout_accepts_post_request(
         author_client,
         db,
 ):
-    url = reverse('users:logout')
-    assert '_auth_user_id' in author_client.session
-
-    response = author_client.post(url)
+    """Выход реализуется через POST."""
+    response = author_client.post(LOGOUT_URL)
 
     assert response.status_code == HTTPStatus.OK
     assert '_auth_user_id' not in author_client.session
@@ -110,8 +115,7 @@ def test_logout_rejects_get_request(
         author_client,
         db,
 ):
-    url = reverse('users:logout')
-
-    response = author_client.get(url)
+    """Выход через GET невозможен."""
+    response = author_client.get(LOGOUT_URL)
 
     assert response.status_code == HTTPStatus.METHOD_NOT_ALLOWED

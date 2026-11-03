@@ -2,8 +2,8 @@ from datetime import timedelta
 
 import pytest
 from django.test import Client
+from django.urls import reverse
 from django.utils import timezone
-
 from news.models import Comment, News
 
 from .constants import NEWS_ON_PAGE
@@ -83,3 +83,18 @@ def comments(author, news, db):
 
     Comment.objects.bulk_update(created_comments, ['created'])
     return created_comments
+
+
+@pytest.fixture
+def detail_url(news):
+    return reverse('news:detail', args=(news.pk,))
+
+
+@pytest.fixture
+def edit_url(comment):
+    return reverse('news:edit', args=(comment.pk,))
+
+
+@pytest.fixture
+def delete_url(comment):
+    return reverse('news:delete', args=(comment.pk,))
